@@ -11,3 +11,4 @@
 #endif
 #include "pages/page_setup.h"
 #include "pages/page_scan.h"
+#include "pages/page_proxy.h"

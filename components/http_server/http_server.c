@@ -40,6 +40,7 @@
 #include "wifi_config.h"
 #include "pcap_capture.h"
 #include "acl.h"
+#include "tcp_proxy.h"
 #include "remote_console.h"
 #include "cJSON.h"
 #include "esp_ota_ops.h"
@@ -3729,6 +3730,101 @@ static esp_err_t vpn_get_handler(httpd_req_t *req)
 
     return ESP_OK;
 }
+/* TCP Proxy page GET handler */
+static esp_err_t proxy_get_handler(httpd_req_t *req)
+{
+    /* auth check */
+    if (is_web_password_set() && !is_authenticated(req)) {
+        { char _ip[16]; ESP_LOGW(TAG, "Unauthenticated access to /proxy from %s", get_client_ip(req, _ip, sizeof(_ip))); }
+        httpd_resp_set_status(req, "303 See Other");
+        httpd_resp_set_hdr(req, "Location", "/?auth_required=1");
+        httpd_resp_send(req, NULL, 0);
+        return ESP_OK;
+    }
+
+    char msg[64] = "";
+
+    /* handle query: save=1 / start=1 / stop=1 */
+    size_t buf_len = httpd_req_get_url_query_len(req) + 1;
+    if (buf_len > 1) {
+        char *buf = malloc(buf_len);
+        if (buf && httpd_req_get_url_query_str(req, buf, buf_len) == ESP_OK) {
+            char p1[64], p2[16], p3[16];
+
+            if (httpd_query_key_value(buf, "save", p1, sizeof(p1)) == ESP_OK && p1[0] == '1') {
+                if (httpd_query_key_value(buf, "lport", p2, sizeof(p2)) == ESP_OK) {
+                    uint16_t lp = (uint16_t)atoi(p2);
+                    if (lp) tcp_proxy_set_listen_port(lp);
+                }
+                if (httpd_query_key_value(buf, "tip", p2, sizeof(p2)) == ESP_OK &&
+                    httpd_query_key_value(buf, "tport", p3, sizeof(p3)) == ESP_OK) {
+                    uint16_t tp = (uint16_t)atoi(p3);
+                    if (tcp_proxy_set_target(p2, tp) == ESP_OK) {
+                        strlcpy(msg, "Target saved.", sizeof(msg));
+                    } else {
+                        strlcpy(msg, "Invalid target.", sizeof(msg));
+                    }
+                }
+            }
+
+            if (httpd_query_key_value(buf, "start", p1, sizeof(p1)) == ESP_OK && p1[0] == '1') {
+                tcp_proxy_start();
+                strlcpy(msg, "Proxy started.", sizeof(msg));
+            }
+            if (httpd_query_key_value(buf, "stop", p1, sizeof(p1)) == ESP_OK && p1[0] == '1') {
+                tcp_proxy_stop();
+                strlcpy(msg, "Proxy stopped.", sizeof(msg));
+            }
+            free(buf);
+        }
+    }
+
+    char ip[16]; uint16_t port;
+    tcp_proxy_get_target(ip, sizeof(ip), &port);
+
+    char gw[32] = "unknown (try 192.168.1.1)";
+    if (my_gw != 0) { ip4_addr_t g; g.addr = my_gw; inet_ntoa_r(g, gw, sizeof(gw)); }
+    char *body = malloc(4096);
+    if (!body) { httpd_resp_send_500(req); return ESP_FAIL; }
+
+    snprintf(body, 4096, PROXY_PAGE,
+             tcp_proxy_is_running() ? "on" : "off",
+             tcp_proxy_is_running() ? "running" : "stopped",
+             gw,
+             msg[0] ? msg : "",
+             tcp_proxy_get_listen_port(),
+             ip,
+             port);
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, body, strlen(body));
+    free(body);
+    return ESP_OK;
+}
+
+static httpd_uri_t proxyp = {
+    .uri       = "/proxy",
+    .method    = HTTP_GET,
+    .handler   = proxy_get_handler,
+};
+
+/* /proxy/open — redirect to router web UI (target IP:port) */
+static esp_err_t proxy_open_handler(httpd_req_t *req)
+{
+    char ip[16]; uint16_t port;
+    tcp_proxy_get_target(ip, sizeof(ip), &port);
+    char url[64];
+    snprintf(url, sizeof(url), "http://%s:%u", ip, port);
+    httpd_resp_set_status(req, "303 See Other");
+    httpd_resp_set_hdr(req, "Location", url);
+    httpd_resp_send(req, NULL, 0);
+    return ESP_OK;
+}
+
+static httpd_uri_t proxy_openp = {
+    .uri       = "/proxy/open",
+    .method    = HTTP_GET,
+    .handler   = proxy_open_handler,
+};
 #undef VPN_BUF_SIZE
 
 static httpd_uri_t vpnp = {
@@ -4042,6 +4138,8 @@ httpd_handle_t start_webserver(uint16_t port)
         httpd_register_uri_handler(server, &scanp);
 #endif
         httpd_register_uri_handler(server, &pppoep);
+        httpd_register_uri_handler(server, &proxyp);
+        httpd_register_uri_handler(server, &proxy_openp);
         httpd_register_uri_handler(server, &vpnp);
 #if CONFIG_DDNS_ENABLED
         httpd_register_uri_handler(server, &ddnsp);

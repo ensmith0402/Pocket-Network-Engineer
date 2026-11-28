@@ -50,6 +50,7 @@ extern bool eth_link_up;   /* true when Ethernet physical link is up */
 #endif
 
 extern uint32_t my_ip;
+extern uint32_t my_gw;
 extern uint32_t my_ap_ip;
 
 /* Install or remove the WAN-side ACL block rule for the web server port.

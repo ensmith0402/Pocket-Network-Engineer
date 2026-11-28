@@ -18,3 +18,4 @@ void register_router(void);
 #ifdef __cplusplus
 }
 #endif
+void register_proxy_commands(void);

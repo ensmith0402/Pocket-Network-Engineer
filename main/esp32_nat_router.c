@@ -192,6 +192,7 @@ uint8_t led_lowactive = 0;  // 0 = active-high (default), 1 = active-low (invert
 uint8_t led_toggle = 0;  // Shared toggle state for packet-driven LED flicker
 
 uint32_t my_ip;
+uint32_t my_gw;
 uint32_t my_ap_ip;
 
 struct portmap_table_entry portmap_tab[IP_PORTMAP_MAX];
@@ -208,6 +209,8 @@ esp_netif_t* wifiSTA;
 #endif
 
 #include "http_server.h"
+#include "tcp_proxy.h"
+#include "display_init.h"
 
 static const char *TAG = "ESP32 NAT router";
 
@@ -436,6 +439,8 @@ static void eth_event_handler(void* arg, esp_event_base_t event_base,
             ESP_LOGI(TAG, "ETH got ip:" IPSTR, IP2STR(&event->ip_info.ip));
             ap_connect = true;
             my_ip = event->ip_info.ip.addr;
+        my_gw = event->ip_info.gw.addr;
+            my_gw = event->ip_info.gw.addr;
             delete_portmap_tab();
             apply_portmap_tab();
 
@@ -694,6 +699,8 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
         esp_timer_stop(sta_reconnect_timer);
         ap_connect = true;
         my_ip = event->ip_info.ip.addr;
+        my_gw = event->ip_info.gw.addr;
+            my_gw = event->ip_info.gw.addr;
         delete_portmap_tab();
         apply_portmap_tab();
         const char *eff_dns = effective_ap_dns();
@@ -1200,9 +1207,22 @@ char* param_set_default(const char* def_val) {
     return retval;
 }
 
+static void display_lvgl_task(void *arg) {
+    while (1) {
+        display_lvgl_handler();
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
 void app_main(void)
 {
     initialize_nvs();
+
+    /* TCP proxy for router web-UI access */
+    tcp_proxy_init();
+    display_init();
+    xTaskCreate(display_lvgl_task, "lvgl", 4096, NULL, 5, NULL);
+    tcp_proxy_start();
     load_log_level();  // Apply saved log level early
 
     /* Restore timezone from NVS */

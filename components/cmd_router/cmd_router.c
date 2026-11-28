@@ -523,6 +523,7 @@ void register_router(void)
     register_set_spi_clock();
     register_w5500();
 #endif
+    register_proxy_commands();
 }
 
 #if !CONFIG_ETH_UPLINK
