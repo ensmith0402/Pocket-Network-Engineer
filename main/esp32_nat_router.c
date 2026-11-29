@@ -210,6 +210,7 @@ esp_netif_t* wifiSTA;
 
 #include "http_server.h"
 #include "tcp_proxy.h"
+#include "console_uart.h"
 #include "display_init.h"
 
 static const char *TAG = "ESP32 NAT router";
@@ -1220,6 +1221,7 @@ void app_main(void)
 
     /* TCP proxy for router web-UI access */
     tcp_proxy_init();
+    console_uart_init(9600);
     display_init();
     xTaskCreate(display_lvgl_task, "lvgl", 4096, NULL, 5, NULL);
     tcp_proxy_start();

@@ -196,6 +196,8 @@ font-size: 0.8rem;\
     "<a href='/scan' class='nav-button'>\xf0\x9f\x93\xa1 WiFi Scan</a>" \
     "<a href='/config' class='nav-button'>\xe2\x9a\x99\xef\xb8\x8f Configuration</a>" \
     "<a href='/pppoe' class='nav-button'>\xf0\x9f\x94\x8c PPPoE</a>" \
+    "<a href='/proxy' class='nav-button'>🌐 TCP Proxy</a>" \
+    "<a href='/console' class='nav-button'>💻 Console</a>" \
     "<a href='/vpn' class='nav-button'>\xf0\x9f\x94\x92 VPN</a>" \
     _BTN_DDNS \
     "<a href='/mappings' class='nav-button'>\xf0\x9f\x94\x80 Mappings</a>" \

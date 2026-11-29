@@ -12,3 +12,4 @@
 #include "pages/page_setup.h"
 #include "pages/page_scan.h"
 #include "pages/page_proxy.h"
+#include "pages/page_console.h"

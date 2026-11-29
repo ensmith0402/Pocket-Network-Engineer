@@ -41,6 +41,7 @@
 #include "pcap_capture.h"
 #include "acl.h"
 #include "tcp_proxy.h"
+#include "console_ws.h"
 #include "remote_console.h"
 #include "cJSON.h"
 #include "esp_ota_ops.h"
@@ -3801,6 +3802,18 @@ static esp_err_t proxy_get_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+static esp_err_t console_get_handler(httpd_req_t *req) {
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, CONSOLE_PAGE, HTTPD_RESP_USE_STRLEN);
+    return ESP_OK;
+}
+
+static httpd_uri_t consolep = {
+    .uri      = "/console",
+    .method   = HTTP_GET,
+    .handler  = console_get_handler,
+};
+
 static httpd_uri_t proxyp = {
     .uri       = "/proxy",
     .method    = HTTP_GET,
@@ -4139,6 +4152,8 @@ httpd_handle_t start_webserver(uint16_t port)
 #endif
         httpd_register_uri_handler(server, &pppoep);
         httpd_register_uri_handler(server, &proxyp);
+        httpd_register_uri_handler(server, &consolep);
+        console_ws_register(server);
         httpd_register_uri_handler(server, &proxy_openp);
         httpd_register_uri_handler(server, &vpnp);
 #if CONFIG_DDNS_ENABLED
